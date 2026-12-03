@@ -1,0 +1,473 @@
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/ai_command_centre/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  TEAM
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          UserRole  @default(MEMBER)
+  plan          SubscriptionPlan @default(FREE)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  messages      Message[]
+  approvals     Approval[]
+  instructions  Instruction[]
+  activityLogs  ActivityLog[]
+  memories      Memory[]
+  businesses    Business[]
+  tasks         Task[]
+  loops         Loop[]
+  usageRecords  UsageRecord[]
+  agents        Agent[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum ModelTier {
+  CHEAP
+  STANDARD
+  STRONG
+}
+
+model Agent {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  slug            String
+  role            String
+  avatar          String    @default("🤖")
+  systemPrompt    String    @db.Text
+  focusAreas      String[]  @default([])
+  goals           String[]  @default([])
+  rules           String[]  @default([])
+  tone            String    @default("professional")
+  capabilities    String[]  @default([])
+  modelTier       ModelTier @default(STANDARD)
+  model           String?
+  tools           String[]  @default([])
+  budgetCap       Float     @default(5.0)
+  budgetUsed      Float     @default(0)
+  isActive        Boolean   @default(true)
+  isOverseer      Boolean   @default(false)
+  isCustom        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  messages        Message[]
+  taskAssignments TaskAgent[]
+  loopAgents      LoopAgent[]
+  activityLogs    ActivityLog[]
+  usageRecords    UsageRecord[]
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
+enum TaskStatus {
+  QUEUED
+  IN_PROGRESS
+  NEEDS_REVIEW
+  NEEDS_APPROVAL
+  DONE
+  PAUSED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  description   String       @db.Text
+  goal          String?      @db.Text
+  deliverables  String[]     @default([])
+  status        TaskStatus   @default(QUEUED)
+  priority      TaskPriority @default(MEDIUM)
+  deadline      DateTime?
+  result        String?      @db.Text
+  isTeamProject Boolean      @default(false)
+  parentId      String?
+  parent        Task?        @relation("SubTasks", fields: [parentId], references: [id])
+  subtasks      Task[]       @relation("SubTasks")
+  agents        TaskAgent[]
+  messages      Message[]
+  approvals     Approval[]
+  activityLogs  ActivityLog[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([parentId])
+}
+
+model TaskAgent {
+  id      String @id @default(cuid())
+  taskId  String
+  agentId String
+  role    String @default("contributor")
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  agent   Agent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, agentId])
+  @@index([taskId])
+  @@index([agentId])
+}
+
+enum LoopFrequency {
+  MANUAL
+  HOURLY
+  DAILY
+  WEEKLY
+}
+
+enum LoopStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  COMPLETED
+}
+
+model Loop {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  objective      String        @db.Text
+  targetDesc     String?       @db.Text
+  maxIterations  Int           @default(5)
+  stopCondition  String?       @db.Text
+  frequency      LoopFrequency @default(MANUAL)
+  status         LoopStatus    @default(IDLE)
+  budgetCap      Float         @default(2.0)
+  budgetUsed     Float         @default(0)
+  iterationCount Int           @default(0)
+  agents         LoopAgent[]
+  runs           LoopRun[]
+  activityLogs   ActivityLog[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model LoopAgent {
+  id      String @id @default(cuid())
+  loopId  String
+  agentId String
+  order   Int    @default(0)
+  loop    Loop   @relation(fields: [loopId], references: [id], onDelete: Cascade)
+  agent   Agent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([loopId, agentId])
+  @@index([loopId])
+  @@index([agentId])
+}
+
+model LoopRun {
+  id          String   @id @default(cuid())
+  loopId      String
+  loop        Loop     @relation(fields: [loopId], references: [id], onDelete: Cascade)
+  iteration   Int
+  findings    String   @db.Text
+  fixes       String?  @db.Text
+  status      String   @default("completed")
+  tokensUsed  Int      @default(0)
+  costEstimate Float   @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([loopId])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentId   String?
+  agent     Agent?      @relation(fields: [agentId], references: [id])
+  taskId    String?
+  task      Task?       @relation(fields: [taskId], references: [id])
+  channel   String      @default("direct")
+  role      MessageRole
+  content   String      @db.Text
+  createdAt DateTime    @default(now())
+
+  @@index([userId, agentId])
+  @@index([userId, channel])
+  @@index([taskId])
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum ApprovalCategory {
+  SPENDING
+  COMPANY_REGISTRATION
+  CONTRACT
+  FINANCIAL_DECISION
+  PUBLIC_PUBLISHING
+  CUSTOMER_CONTACT
+  SENSITIVE_ACCESS
+}
+
+model Approval {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId      String?
+  task        Task?            @relation(fields: [taskId], references: [id])
+  category    ApprovalCategory
+  title       String
+  description String           @db.Text
+  agentName   String
+  status      ApprovalStatus   @default(PENDING)
+  reason      String?          @db.Text
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([userId, status])
+  @@index([taskId])
+}
+
+model Memory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String   @db.Text
+  tags      String[] @default([])
+  source    String   @default("manual")
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentId   String?
+  agent     Agent?   @relation(fields: [agentId], references: [id])
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id])
+  loopId    String?
+  loop      Loop?    @relation(fields: [loopId], references: [id])
+  action    String
+  details   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([agentId])
+  @@index([createdAt])
+}
+
+enum BusinessStage {
+  VALIDATE
+  LAUNCH
+  MEASURE
+  IMPROVE
+  NEXT_OPPORTUNITY
+}
+
+model Business {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?       @db.Text
+  stage       BusinessStage @default(VALIDATE)
+  goal        String?       @db.Text
+  isActive    Boolean       @default(true)
+  kpis        Json?         @default("[]")
+  checklist   Json?         @default("[]")
+  scorecard   Json?         @default("{}")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model Instruction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  steps       Json     @default("[]")
+  agentName   String?
+  isDone      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model UsageRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentId      String?
+  agent        Agent?   @relation(fields: [agentId], references: [id])
+  loopId       String?
+  model        String
+  tokensIn     Int      @default(0)
+  tokensOut    Int      @default(0)
+  costEstimate Float    @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([agentId])
+  @@index([createdAt])
+}
+
+model GlobalSettings {
+  id                 String @id @default("global")
+  dailyBudgetCap     Float  @default(10.0)
+  monthlyBudgetCap   Float  @default(100.0)
+  approvalThreshold  Float  @default(1.0)
+  autoPause          Boolean @default(true)
+}
+
+model UserPrefs {
+  userId                 String   @id
+  approvalHideAfterHours Int      @default(0)
+  connectedTools         String[] @default([])
+  fallbackModel          String?
+  updatedAt              DateTime @updatedAt
+}
+
+model BlackboardPost {
+  id         String   @id @default(cuid())
+  userId     String
+  agentName  String
+  title      String
+  content    String   @db.Text
+  sourceType String   @default("manual")
+  sourceId   String?
+  createdAt  DateTime @default(now())
+  @@index([userId, createdAt])
+}
+
+model CollabRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  fromAgent String
+  toAgent   String
+  postId    String?
+  message   String   @db.Text
+  status    String   @default("PENDING")
+  response  String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, status])
+}
+
+model ToolCredential {
+  userId    String
+  toolId    String
+  cipher    String   @db.Text
+  last4     String
+  updatedAt DateTime @updatedAt
+  @@id([userId, toolId])
+}
+
+model LiveJob {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  title     String
+  agentName String   @default("")
+  refId     String?
+  status    String   @default("RUNNING")
+  output    String   @default("") @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, status])
+  @@index([userId, createdAt])
+}
+
+model Briefing {
+  id        String   @id @default(cuid())
+  userId    String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
