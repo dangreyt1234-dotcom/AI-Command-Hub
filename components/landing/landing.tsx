@@ -1,10 +1,14 @@
-import Link from 'next/link';
+iimport Link from 'next/link';
 import {
   Crown, Users, Repeat, ShieldCheck, StickyNote, Brain, Cpu, PiggyBank, Newspaper, ArrowRight,
   Target, Rocket, CheckCircle2, Search, PenLine, LineChart, Megaphone, Code2, Scale,
 } from 'lucide-react';
-import { Logo } from './logo';
-import { Comparison, FinalCta, Footer } from './compare';
+import { Comparison, FinalCta } from './compare';
+import { SiteFooter, SiteHeader } from './site-chrome';
+import { SubscribeForm } from './subscribe-form';
+import { ProofStrip } from './proof';
+
+const orgJsonLd = { '@context': 'https://schema.org', '@type': 'Organization', name: 'AI Command Hub', url: 'https://aicommandhub.site', logo: 'https://aicommandhub.site/logo-mark.svg', founder: { '@type': 'Person', name: 'Dante Graham-Thomas' } };
 
 const features = [
   { icon: Crown, title: 'An Overseer that runs the day', text: 'It reviews every task, loop and note, picks the strategy, creates and prioritises the work, runs it, then briefs you.' },
@@ -38,7 +42,7 @@ const useCases = [
 function HeroMock() {
   const agents = ['Business Strategist', 'Market Researcher', 'Copywriter', 'Financial Modeller'];
   return (
-    <div className="relative mx-auto w-full max-w-xl">
+    <div className="relative mx-auto w-full max-w-xl" role="img" aria-label="Sample Overseer briefing: it has decided to validate demand first, created 5 tasks and run 3, and is waiting for your approval of a £40 ad test while four specialist agents show their progress.">
       <div className="absolute -inset-6 rounded-[2rem] bg-blue-500/20 blur-3xl" aria-hidden="true" />
       <div className="relative rounded-2xl bg-slate-900/90 p-5 shadow-2xl shadow-blue-950/60 ring-1 ring-white/10">
         <div className="flex items-center justify-between">
@@ -69,51 +73,94 @@ function HeroMock() {
   );
 }
 
-export function Landing({ signedIn }: { signedIn: boolean }) {
-  const primary = signedIn ? { href: '/dashboard', label: 'Open your command centre' } : { href: '/signup', label: 'Start free' };
+type PublicPlan = { key: string; name: string; description: string; amountPence: number; interval: string | null };
+const gbp = (p: number) => `£${(p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+function Demo() {
+  return (
+    <section id="demo" className="scroll-mt-20 py-24">
+      <div className="mx-auto max-w-6xl px-5">
+        <div className="text-center">
+          <p className="text-sm font-semibold uppercase tracking-widest text-blue-400">See it in action</p>
+          <h2 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">A quick tour of the command centre.</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-slate-400">Recorded in the real app: the dashboard, a live agent chat, tasks, the Blackboard, approval gates, briefings, the Tool Hub and usage tracking.</p>
+        </div>
+        <div className="relative mx-auto mt-12 max-w-4xl">
+          <div className="absolute -inset-4 rounded-[2rem] bg-blue-500/15 blur-3xl" aria-hidden="true" />
+          <video
+            className="relative w-full rounded-2xl bg-slate-900 shadow-2xl shadow-blue-950/60 ring-1 ring-white/10"
+            controls playsInline preload="metadata" poster="/demo/ach-demo-poster-v1.jpg"
+            aria-label="Screen recording of the AI Command Hub dashboard: agent chat, tasks, the Blackboard, approval gates, briefings, the Tool Hub and usage tracking"
+          >
+            <source src="/demo/ach-demo-v2.mp4" type="video/mp4" />
+            Your browser can’t play this video.
+          </video>
+        </div>
+        <p className="mt-8 text-center text-slate-400">
+          Want to see finished work? <Link href="/examples" className="font-semibold text-blue-400 hover:text-blue-300">Read real agent outputs →</Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Pricing({ plans, signedIn }: { plans: PublicPlan[]; signedIn: boolean }) {
+  return (
+    <section id="pricing" className="scroll-mt-20 py-24">
+      <div className="mx-auto max-w-6xl px-5 text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-blue-400">Pricing</p>
+        <h2 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">Try it free. Upgrade when you're ready.</h2>
+        <p className="mt-4 text-slate-400"><Link href="/pricing" className="font-semibold text-blue-400 hover:text-blue-300">Compare all plans and see how usage is charged →</Link></p>
+        <div className="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+          {plans.map(p => (
+            <div key={p.key} className={`relative flex flex-col rounded-2xl p-7 text-left shadow-lg shadow-black/20 ring-1 ${p.key === 'LIFETIME' ? 'bg-gradient-to-b from-amber-400/10 to-white/[0.01] ring-amber-400/30' : 'bg-gradient-to-b from-white/[0.06] to-white/[0.01] ring-white/10'}`}>
+              {p.key === 'LIFETIME' && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-slate-900"><Crown className="h-3 w-3" /> Founding offer</span>}
+              <h3 className="font-display text-lg font-semibold text-white">{p.name}</h3>
+              <p className="mt-3 font-display text-4xl font-extrabold text-white">{gbp(p.amountPence)}<span className="text-base font-normal text-slate-400">{p.interval ? ` / ${p.interval}` : ' one-off'}</span></p>
+              {p.key === 'LIFETIME' && <p className="mt-2 text-xs font-medium text-amber-300">Limited founding places</p>}
+              {p.description && <p className="mt-3 flex-1 text-[15px] leading-relaxed text-slate-400">{p.description}</p>}
+              <Link href={signedIn ? '/dashboard/billing' : '/signup'} className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-500 px-5 py-3 font-semibold text-white hover:bg-blue-400">
+                {signedIn ? 'Upgrade' : 'Start your free trial'} <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Landing({ signedIn, plans = [] }: { signedIn: boolean; plans?: PublicPlan[] }) {
+  const primary = signedIn ? { href: '/dashboard', label: 'Open your command centre' } : { href: '/signup', label: 'Start free trial — No card needed' };
   return (
     <div className="min-h-screen bg-[#060B18] text-slate-200 antialiased">
-      <header className="sticky top-0 z-40 bg-[#060B18]/80 backdrop-blur-md">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <Link href="/" aria-label="AI Command Hub home"><Logo /></Link>
-          <div className="hidden items-center gap-8 text-sm text-slate-400 md:flex">
-            <a href="#features" className="hover:text-white">Features</a>
-            <a href="#how" className="hover:text-white">How it works</a>
-            <a href="#compare" className="hover:text-white">Compare</a>
-          </div>
-          <div className="flex items-center gap-2">
-            {!signedIn && <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:text-white">Sign in</Link>}
-            <Link href={primary.href} className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-400">
-              {signedIn ? 'Dashboard' : 'Start free'}
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
+      <SiteHeader signedIn={signedIn} />
 
       <main>
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(59,130,246,0.18),transparent_60%)]" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-16 lg:grid-cols-2 lg:pt-24">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:pt-16 lg:grid-cols-2 lg:pt-24">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-300 ring-1 ring-blue-400/20">
                 1 Overseer · 16 specialists · you in control
               </span>
-              <h1 className="mt-6 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
                 Stop prompting one chatbot.{' '}
                 <span className="bg-gradient-to-r from-blue-300 to-blue-500 bg-clip-text text-transparent">Command a whole AI team.</span>
               </h1>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400">
-                AI Command Hub is the control room for your AI workforce. Give it a goal and an Overseer plans the work, hands it to specialist agents, runs it and reports back. You steer, and nothing that costs money or reaches customers happens without your approval.
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg">
+                Built for solo founders and small teams who run the whole business themselves: give it a goal and an Overseer plans the work, hands it to specialist agents, runs it and reports back. You steer, and nothing that costs money or reaches customers happens without your approval.
               </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row">
                 <Link href={primary.href} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 py-3.5 font-semibold text-white shadow-xl shadow-blue-500/30 hover:bg-blue-400">
                   {primary.label} <ArrowRight className="h-4 w-4" />
                 </Link>
-                <a href="#compare" className="inline-flex items-center justify-center rounded-xl bg-white/5 px-6 py-3.5 font-semibold text-white ring-1 ring-white/10 hover:bg-white/10">
-                  See how it compares
+                <a href="#compare" className="inline-flex items-center justify-center px-4 py-3.5 font-medium text-slate-300 underline-offset-4 hover:text-white hover:underline">
+                  See how it compares →
                 </a>
               </div>
-              <p className="mt-5 text-sm text-slate-500">No code. No credit card to sign up.</p>
+              <p className="mt-5 text-sm text-slate-500">No code. No credit card needed for your free trial.</p>
             </div>
             <HeroMock />
           </div>
@@ -137,6 +184,8 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             </div>
           </div>
         </section>
+
+        <ProofStrip />
 
         <section id="features" className="scroll-mt-20 py-28">
           <div className="mx-auto max-w-6xl px-5">
@@ -169,10 +218,21 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           </div>
         </section>
 
+        <Demo />
         <Comparison />
+        {plans.length > 0 ? <Pricing plans={plans} signedIn={signedIn} /> : (
+          <section id="pricing" className="scroll-mt-20 py-20 text-center">
+            <div className="mx-auto max-w-3xl px-5">
+              <h2 className="font-display text-3xl font-bold text-white">Free trial, monthly plans or founding lifetime.</h2>
+              <p className="mt-4 text-slate-400">Compare the four memberships and see exactly how AI usage is charged.</p>
+              <Link href="/pricing" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white/5 px-6 py-3.5 font-semibold text-white ring-1 ring-white/10 hover:bg-white/10">View pricing <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+          </section>
+        )}
+        <SubscribeForm source="landing" />
         <FinalCta href={primary.href} label={primary.label} />
       </main>
-      <Footer signedIn={signedIn} />
+      <SiteFooter signedIn={signedIn} />
     </div>
   );
 }
