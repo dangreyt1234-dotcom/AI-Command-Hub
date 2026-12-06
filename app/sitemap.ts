@@ -21,14 +21,21 @@ function toDateOnly(value: string | Date | undefined): string {
   return '2026-12-05';
 }
 
+// Canonical set of all public routes, each with an explicit date-only lastmod.
+// Listing them explicitly prevents Next.js from auto-stamping a route's build
+// timestamp (which produces the milliseconds+Z values GSC rejects).
+const ROUTES: Array<{ url: string; lastModified: string; changeFrequency: 'weekly' | 'monthly'; priority: number }> = [
+  { url: BASE, lastModified: '2026-12-05', changeFrequency: 'weekly', priority: 1 },
+  { url: `${BASE}/about`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.6 },
+  { url: `${BASE}/pricing`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.8 },
+  { url: `${BASE}/contact`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.5 },
+  { url: `${BASE}/examples`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.6 },
+  { url: `${BASE}/blog`, lastModified: '2026-12-05', changeFrequency: 'weekly', priority: 0.7 },
+];
+
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    { url: BASE, lastModified: '2026-12-05', changeFrequency: 'weekly', priority: 1 },
-    { url: `${BASE}/about`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${BASE}/pricing`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/contact`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${BASE}/examples`, lastModified: '2026-12-05', changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${BASE}/blog`, lastModified: '2026-12-05', changeFrequency: 'weekly', priority: 0.7 },
+    ...ROUTES,
     ...getArticles().map((a) => ({
       url: `${BASE}/blog/${a.slug}`,
       lastModified: toDateOnly(a.date),
