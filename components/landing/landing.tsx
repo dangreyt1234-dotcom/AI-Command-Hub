@@ -1,4 +1,4 @@
-iimport Link from 'next/link';
+import Link from 'next/link';
 import {
   Crown, Users, Repeat, ShieldCheck, StickyNote, Brain, Cpu, PiggyBank, Newspaper, ArrowRight,
   Target, Rocket, CheckCircle2, Search, PenLine, LineChart, Megaphone, Code2, Scale,
