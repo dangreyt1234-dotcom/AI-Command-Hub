@@ -1,0 +1,2 @@
+// write-test scratch file (safe no-op) — created 2026-12-09 by AI Engineer to verify github_commit write access.
+// DO NOT DELETE: this file is proof that a write landed. If this file is readable via raw.githubusercontent.com, write access EXISTS.
