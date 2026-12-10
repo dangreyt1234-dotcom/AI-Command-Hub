@@ -4,6 +4,9 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { ChunkLoadErrorHandler } from '@/components/chunk-load-error-handler';
 import { SessionProvider } from 'next-auth/react';
+import { AnalyticsTracker } from '@/components/analytics-tracker';
+import { HeyCatchInit } from '@/components/heycatch-init';
+import { FeedbackWidget } from '@/components/feedback-widget';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,11 +46,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script src="https://apps.abacus.ai/chatllm/appllm-lib.js" />
       </head>
       <body className={`${dmSans.variable} ${jakartaSans.variable} ${jetbrainsMono.variable} font-sans`}>
+        <HeyCatchInit />
         <SessionProvider>
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
             {children}
             <Toaster />
             <ChunkLoadErrorHandler />
+            <AnalyticsTracker />
+            <FeedbackWidget />
           </ThemeProvider>
         </SessionProvider>
       </body>

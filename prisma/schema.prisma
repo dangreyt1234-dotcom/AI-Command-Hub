@@ -31,6 +31,12 @@ model User {
   password      String?
   role          UserRole  @default(MEMBER)
   plan          SubscriptionPlan @default(FREE)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  subscriptionStatus   String?
+  planPeriodEnd        DateTime?
+  lifetimeAccess       Boolean   @default(false)
+  trialEndsAt          DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   accounts      Account[]
@@ -45,6 +51,31 @@ model User {
   loops         Loop[]
   usageRecords  UsageRecord[]
   agents        Agent[]
+  calendarItems CalendarItem[]
+  apiConnections ApiConnection[]
+  automations   Automation[]
+
+  @@index([stripeCustomerId])
+}
+
+// Owner-defined paid plans. Prices are set only by the owner in Billing; nothing is charged until a plan is active.
+model BillingPlan {
+  id            String   @id @default(cuid())
+  key           String   @unique // PRO | TEAM | LIFETIME
+  name          String
+  description   String?
+  amountPence   Int?
+  interval      String?  // month | year | null for one-time
+  stripePriceId String?
+  active        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model StripeEvent {
+  id        String   @id // Stripe event id, for idempotency
+  type      String
+  createdAt DateTime @default(now())
 }
 
 model Account {
@@ -153,6 +184,7 @@ model Task {
   priority      TaskPriority @default(MEDIUM)
   deadline      DateTime?
   result        String?      @db.Text
+  pausedReason  String?
   isTeamProject Boolean      @default(false)
   parentId      String?
   parent        Task?        @relation("SubTasks", fields: [parentId], references: [id])
@@ -264,6 +296,7 @@ model Message {
   channel   String      @default("direct")
   role      MessageRole
   content   String      @db.Text
+  attachments Json?
   createdAt DateTime    @default(now())
 
   @@index([userId, agentId])
@@ -404,6 +437,10 @@ model GlobalSettings {
   monthlyBudgetCap   Float  @default(100.0)
   approvalThreshold  Float  @default(1.0)
   autoPause          Boolean @default(true)
+  trialDays          Int     @default(14)
+  foundingLimit      Int?
+  supportEmail       String?
+  businessDetails    String?
 }
 
 model UserPrefs {
@@ -470,4 +507,195 @@ model Briefing {
   content   String   @db.Text
   createdAt DateTime @default(now())
   @@index([userId, createdAt])
+}
+
+// First-party site analytics: one row per public page view or event. No IP addresses or cookies stored.
+model PageView {
+  id          String   @id @default(cuid())
+  type        String   @default("view") // view | subscribe
+  path        String
+  visitorId   String
+  referrer    String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  device      String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId])
+}
+
+// Mailing list captured from the public site.
+model Subscriber {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String?
+  source      String?
+  status      String   @default("SUBSCRIBED") // SUBSCRIBED | UNSUBSCRIBED
+  unsubToken  String   @unique @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// Emails agents ask to send from the owner's Gmail. Each one waits for a CUSTOMER_CONTACT approval.
+model OutboundEmail {
+  id          String    @id @default(cuid())
+  userId      String
+  approvalId  String?   @unique
+  agentName   String
+  to          String
+  subject     String
+  body        String    @db.Text
+  status      String    @default("PENDING") // PENDING | SENT | FAILED | REJECTED
+  error       String?
+  gmailId     String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([userId, createdAt])
+}
+
+// Blog articles (e.g. pasted from HeyCatch). Only PUBLISHED posts are public.
+model BlogPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String?   @db.Text
+  contentHtml String    @db.Text
+  status      String    @default("DRAFT") // DRAFT | PUBLISHED
+  source      String?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+// Calendar: agent work scheduled for a day (released as a QUEUED task on that day) and daily actions for the owner.
+model CalendarItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  date        DateTime // UTC midnight of the London day
+  kind        String   @default("USER_ACTION") // AGENT_TASK | USER_ACTION
+  agentId     String?
+  agentName   String?
+  priority    String   @default("MEDIUM")
+  status      String   @default("SCHEDULED") // SCHEDULED | RELEASED | DONE | SKIPPED
+  taskId      String?
+  createdBy   String   @default("user")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, date])
+}
+
+// Automations (n8n-style): saved API connections to any app/website, and workflows of steps that agents can build, run and fix.
+model ApiConnection {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  baseUrl        String
+  authType       String   @default("NONE") // NONE | BEARER | API_KEY_HEADER | API_KEY_QUERY | BASIC
+  authKeyName    String?
+  secretCipher   String?  @db.Text
+  secretLast4    String?
+  defaultHeaders Json?
+  notes          String?  @db.Text
+  createdBy      String   @default("user")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Automation {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?         @db.Text
+  trigger         String          @default("MANUAL") // MANUAL | SCHEDULE | WEBHOOK
+  scheduleEvery   String?         // HOURLY | DAILY | WEEKLY
+  webhookToken    String          @unique
+  steps           Json
+  isActive        Boolean         @default(true)
+  requireApproval Boolean         @default(false)
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+  lastStatus      String?
+  createdBy       String          @default("user")
+  suggested       Boolean         @default(false) // proposed by an agent/AI for the owner to accept or dismiss
+  suggestionReason String?        @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  runs            AutomationRun[]
+  versions        AutomationVersion[]
+
+  @@index([userId])
+  @@index([trigger, nextRunAt])
+}
+
+// Saved copy of an automation before each change, so anything an agent breaks can be restored.
+model AutomationVersion {
+  id              String     @id @default(cuid())
+  automationId    String
+  automation      Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  userId          String
+  version         Int
+  name            String
+  description     String?    @db.Text
+  trigger         String
+  scheduleEvery   String?
+  steps           Json
+  isActive        Boolean
+  requireApproval Boolean
+  changedBy       String     @default("user")
+  reason          String?    @db.Text
+  createdAt       DateTime   @default(now())
+
+  @@index([automationId, createdAt])
+  @@index([userId])
+}
+
+model AutomationRun {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  userId       String
+  status       String     @default("RUNNING") // RUNNING | SUCCESS | FAILED | NEEDS_APPROVAL | STOPPED | HALTED
+  trigger      String     @default("MANUAL")
+  input        Json?
+  log          Json?
+  error        String?    @db.Text
+  approvalId   String?
+  stopRequested Boolean   @default(false)
+  currentStep  Int?
+  startedAt    DateTime   @default(now())
+  finishedAt   DateTime?
+
+  @@index([automationId, startedAt])
+  @@index([userId, startedAt])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String?
+  email     String?
+  kind      String   @default("SUGGESTION")
+  message   String   @db.Text
+  page      String?
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([createdAt])
 }

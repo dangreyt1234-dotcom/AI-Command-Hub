@@ -1,8 +1,10 @@
 import { getOwnerConnectorToken } from './owner-connector';
+import { getCredential } from './secrets';
 
 /**
- * Read-only access to the owner's one-click connected accounts (Gmail, Drive, Calendar, GitHub, OneDrive).
- * Only ever used for the app owner (isConnectorOwner). Nothing here sends, edits, deletes or shares.
+ * Access to the owner's one-click connected accounts (Gmail, Drive, Calendar, GitHub, OneDrive).
+ * Only ever used for the app owner (isConnectorOwner). Read-only, except GitHub: agents may commit files,
+ * create branches and open pull requests in the owner's own repos (never delete).
  */
 export const APPS_ACTIONS = [
   '{"tool":"apps","action":"gmail_search","query":"from:x newer_than:7d"}  — search the owner\'s Gmail (Gmail search syntax)',
@@ -13,6 +15,9 @@ export const APPS_ACTIONS = [
   '{"tool":"apps","action":"github_repos"}  — list GitHub repositories',
   '{"tool":"apps","action":"github_issues","repo":"owner/name"}  — open issues and PRs',
   '{"tool":"apps","action":"github_file","repo":"owner/name","path":"README.md"}  — read a file from a repo',
+  '{"tool":"apps","action":"github_commit","repo":"owner/name","path":"public/sitemap.xml","content":"<full new file text>","message":"what changed","branch":"main"}  — WRITE: create or replace a whole file in the owner\'s repo and commit it (branch optional, defaults to the main branch)',
+  '{"tool":"apps","action":"github_branch","repo":"owner/name","branch":"new-branch"}  — WRITE: create a branch from the main branch',
+  '{"tool":"apps","action":"github_pr","repo":"owner/name","branch":"new-branch","message":"PR title","content":"PR description"}  — WRITE: open a pull request',
   '{"tool":"apps","action":"onedrive_search","query":"words"}  — find OneDrive files',
 ];
 
@@ -29,6 +34,25 @@ async function api(service: string, url: string, raw = false): Promise<any> {
   return raw ? res.text() : res.json();
 }
 
+/** GitHub write access: the owner's Tool Hub GitHub token first, then the one-click GitHub connection. */
+async function githubAuth(userId?: string): Promise<string> {
+  const pat = userId ? (await getCredential(userId, 'github'))?.trim() : null;
+  if (pat) return pat;
+  const t = await getOwnerConnectorToken('GITHUBUSER');
+  if (!t.ok || !t.token) throw new Error('GitHub is not connected — add a token in Tool Hub → GitHub or connect GitHub in One-click connections.');
+  return t.token;
+}
+async function ghFetch(token: string, url: string, method = 'GET', body?: unknown): Promise<any> {
+  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'AICommandHub', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+  const j: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`GitHub ${method} returned ${res.status}${j?.message ? ` (${j.message})` : ''}`);
+  return j;
+}
+async function ownsRepo(token: string, repo: string): Promise<boolean> {
+  const r = await ghFetch(token, `https://api.github.com/repos/${repo}`).catch(() => null);
+  return !!r?.permissions?.push;
+}
+
 function gmailBody(p: any): string {
   if (!p) return '';
   if (p.mimeType === 'text/plain' && p.body?.data) return b64url(p.body.data);
@@ -38,7 +62,7 @@ function gmailBody(p: any): string {
 }
 const hdr = (m: any, n: string) => m.payload?.headers?.find((h: any) => h.name.toLowerCase() === n)?.value ?? '';
 
-export async function runAppsAction(c: { action?: string; query?: string; id?: string; days?: number; repo?: string; path?: string }): Promise<string> {
+export async function runAppsAction(c: { action?: string; query?: string; id?: string; days?: number; repo?: string; path?: string; content?: string; message?: string; branch?: string; base?: string; userId?: string }): Promise<string> {
   const q = (c.query ?? '').slice(0, 300);
   try {
     switch (c.action) {
@@ -96,6 +120,40 @@ export async function runAppsAction(c: { action?: string; query?: string; id?: s
         const r = await api('GITHUBUSER', `https://api.github.com/repos/${c.repo}/contents/${c.path.split('/').map(encodeURIComponent).join('/')}`);
         if (Array.isArray(r)) return `${c.path} is a folder:\n` + r.map((x: any) => `• ${x.type === 'dir' ? '📁' : '📄'} ${x.path}`).join('\n');
         return cap(`${c.repo}/${c.path}\n\n${r.encoding === 'base64' ? Buffer.from(r.content, 'base64').toString('utf8') : String(r.content ?? '')}`, 6000);
+      }
+      case 'github_commit': {
+        if (!c.repo || !/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.path || typeof c.content !== 'string') return 'github_commit needs repo (owner/name), path, content and message.';
+        if (c.content.length > 400_000) return 'github_commit: file is too large (max 400 KB).';
+        const gh = await githubAuth(c.userId);
+        if (!(await ownsRepo(gh, c.repo))) return `github_commit: ${c.repo} is not one of the owner's repos with write access.`;
+        const p = c.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+        const branch = c.branch?.trim() || undefined;
+        const existing = await ghFetch(gh, `https://api.github.com/repos/${c.repo}/contents/${p}${branch ? `?ref=${encodeURIComponent(branch)}` : ''}`).catch(() => null);
+        const r = await ghFetch(gh, `https://api.github.com/repos/${c.repo}/contents/${p}`, 'PUT', {
+          message: (c.message || `Update ${c.path} (AI Command Hub agent)`).slice(0, 200),
+          content: Buffer.from(c.content, 'utf8').toString('base64'),
+          ...(existing && !Array.isArray(existing) && existing.sha ? { sha: existing.sha } : {}),
+          ...(branch ? { branch } : {}),
+        });
+        return `Committed ${existing?.sha ? 'update to' : 'new file'} ${c.repo}/${c.path}${branch ? ` on ${branch}` : ''}: ${r.commit?.html_url ?? r.commit?.sha ?? 'done'}`;
+      }
+      case 'github_branch': {
+        if (!c.repo || !/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.branch || !/^[\w./-]+$/.test(c.branch)) return 'github_branch needs repo (owner/name) and branch (new branch name).';
+        const gh = await githubAuth(c.userId);
+        if (!(await ownsRepo(gh, c.repo))) return `github_branch: ${c.repo} is not one of the owner's repos with write access.`;
+        const repo = await ghFetch(gh, `https://api.github.com/repos/${c.repo}`);
+        const from = c.base || repo.default_branch;
+        const ref = await ghFetch(gh, `https://api.github.com/repos/${c.repo}/git/ref/heads/${encodeURIComponent(from)}`);
+        await ghFetch(gh, `https://api.github.com/repos/${c.repo}/git/refs`, 'POST', { ref: `refs/heads/${c.branch}`, sha: ref.object.sha });
+        return `Created branch ${c.branch} in ${c.repo} from ${from}.`;
+      }
+      case 'github_pr': {
+        if (!c.repo || !/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.branch) return 'github_pr needs repo (owner/name), branch (head) and a title in message.';
+        const gh = await githubAuth(c.userId);
+        if (!(await ownsRepo(gh, c.repo))) return `github_pr: ${c.repo} is not one of the owner's repos with write access.`;
+        const repo = await ghFetch(gh, `https://api.github.com/repos/${c.repo}`);
+        const r = await ghFetch(gh, `https://api.github.com/repos/${c.repo}/pulls`, 'POST', { title: (c.message || `Changes from ${c.branch}`).slice(0, 200), head: c.branch, base: c.base || repo.default_branch, body: (c.content || 'Opened by an AI Command Hub agent.').slice(0, 20000) });
+        return `Opened pull request #${r.number}: ${r.html_url}`;
       }
       case 'onedrive_search': {
         const r = await api('ONEDRIVE', `https://graph.microsoft.com/v1.0/me/drive/root/search(q='${encodeURIComponent(q.replace(/'/g, "''"))}')?$top=10&$select=name,webUrl,lastModifiedDateTime,size`);

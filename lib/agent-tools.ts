@@ -6,6 +6,9 @@ import { prisma } from './db';
 import { getCredential } from './secrets';
 import { isConnectorOwner } from './owner-connector';
 import { APPS_ACTIONS, runAppsAction } from './connector-tools';
+import { getSiteStats, formatSiteStats } from './analytics';
+import { requestEmail } from './outbound-email';
+import { automationTool } from './automations';
 
 /** Built-in agent tools: web browsing (search + read pages) and a sandboxed terminal. Read/test only — nothing here sends, buys or publishes. */
 const UA = 'Mozilla/5.0 (compatible; AICommandHubAgent/1.0; +https://aicommandhub.site)';
@@ -176,12 +179,12 @@ export function toolsPromptLine(agent: ToolAgent) {
 }
 
 function appsLabel(c: { action?: string; query?: string; id?: string; repo?: string; path?: string }) {
-  const what: Record<string, string> = { gmail_search: 'Searching Gmail', gmail_read: 'Reading email', drive_search: 'Searching Drive', drive_read: 'Reading Drive file', calendar_upcoming: 'Checking calendar', github_repos: 'Listing GitHub repos', github_issues: 'GitHub issues', github_file: 'Reading GitHub file', onedrive_search: 'Searching OneDrive' };
+  const what: Record<string, string> = { gmail_search: 'Searching Gmail', gmail_read: 'Reading email', drive_search: 'Searching Drive', drive_read: 'Reading Drive file', calendar_upcoming: 'Checking calendar', github_repos: 'Listing GitHub repos', github_issues: 'GitHub issues', github_file: 'Reading GitHub file', github_commit: 'Committing to GitHub', github_branch: 'Creating GitHub branch', github_pr: 'Opening GitHub pull request', onedrive_search: 'Searching OneDrive' };
   const detail = c.query ?? c.repo ? [c.query, c.repo, c.path].filter(Boolean).join(' ') : '';
   return `${what[c.action ?? ''] ?? c.action}${detail ? `: ${detail.slice(0, 100)}` : ''}`;
 }
 
-function parseCall(text: string): { tool: string; query?: string; url?: string; command?: string; action?: string; id?: string; days?: number; repo?: string; path?: string } | null {
+function parseCall(text: string): { tool: string; query?: string; url?: string; command?: string; action?: string; id?: string; days?: number; repo?: string; path?: string; to?: string; subject?: string; body?: string; content?: string; message?: string; branch?: string; base?: string; [k: string]: any } | null {
   const block = text.match(/```(?:tool|json)?\s*([\s\S]*?)```/)?.[1] ?? text.match(/\{[\s\S]*"tool"[\s\S]*\}/)?.[0];
   if (!block) return null;
   try { const j = JSON.parse(block.trim()); return j && typeof j.tool === 'string' ? j : null; } catch { return null; }
@@ -195,20 +198,24 @@ export async function runToolPhase(opts: { userId: string; agent: ToolAgent; mes
   const names = agentToolNames(opts.agent);
   const { web, term } = names;
   // Connected accounts hold the owner's private data, so only the owner's agents may read them.
-  const apps = names.apps && isConnectorOwner(opts.userId);
-  if (!web && !term && !apps) return opts.messages;
+  const owner = isConnectorOwner(opts.userId);
+  const apps = names.apps && owner;
+  if (!web && !term && !apps && !owner) return opts.messages;
   const avail = [
-    ...(apps ? APPS_ACTIONS.map(a => `${a}  (read-only, owner's connected accounts)`) : []),
+    owner && '{"tool":"site_stats","days":30}  — real aicommandhub.site analytics: visitors, signups, trials, paid members, subscribers, conversion, top sources',
+    ...(apps ? APPS_ACTIONS.map(a => a.includes('WRITE:') ? `${a}  (owner's GitHub)` : `${a}  (read-only, owner's connected accounts)`) : []),
+    apps && '{"tool":"send_email","to":"name@company.co.uk","subject":"...","body":"..."}  — QUEUE one email from the owner\'s Gmail. It is NOT sent: it waits for the owner\'s approval. Only use a real address you found, one recipient per call, written as a genuine personal note.',
+    apps && '{"tool":"automation","action":"list"}  — n8n-style automations and the owner\'s API Connections (any app/website). Use list first to see connections, ids and the step format. Then: {"tool":"automation","action":"create","name":"...","description":"...","trigger":"MANUAL|SCHEDULE|WEBHOOK","scheduleEvery":"DAILY","steps":[...]} | {"tool":"automation","action":"run","id":"...","input":{}} | {"tool":"automation","action":"fix","id":"..."} (AI repairs the last failed run; or send "steps" to replace them, or "advice":"..." to guide the repair) | {"tool":"automation","action":"call_api","connection":"<name>","path":"/...","query":{}} (GET only) | {"tool":"automation","action":"history","id":"..."} (every earlier setup, saved automatically before each change; add "version":N to see one in full) | {"tool":"automation","action":"restore","id":"...","version":N,"reason":"..."} (put an earlier setup back) | {"tool":"automation","action":"suggest","focus":"..."} (proposes automations for the business from the connected apps) or {"tool":"automation","action":"suggest","name":"...","reason":"...","steps":[...]} (save your own suggestion; it waits for the owner to Accept). Up to 100 steps per automation. Apps already connected (Gmail, Google Drive, Calendar, GitHub, OneDrive) need NO key — use "app" steps for them. Look at the connected apps and suggest automations that would save the owner time or win revenue. Writes to an app wait for the owner\'s approval; never put API keys in steps. MEMORY: every change is saved in version history — always give a "reason" when you fix, check history before rebuilding anything, and if a change breaks an automation or the owner did not want it, restore the previous version yourself. Never claim you cannot remember how an automation was set up. Do not cut down or replace the owner\'s automations unless the task asks for it.',
     web && '{"tool":"web_search","query":"..."}  — search the web',
     web && '{"tool":"open_url","url":"https://..."}  — read a web page',
     term && '{"tool":"terminal","command":"curl https://..."}  — sandboxed terminal: curl | head | time | dns <host> | js <code>',
   ].filter(Boolean).join('\n');
-  const protocol: LLMMessage = { role: 'system', content: `TOOL STEP. Before answering you may use live tools to research or test. Available:\n${avail}\n\nReply with EXACTLY ONE tool call in a \`\`\`tool code block (JSON), or reply with just READY if you already have what you need. Use tools when the request needs current facts, prices, competitors, links, or checking a website/API${apps ? ", or the owner's own emails, files, calendar or code" : ''}. Never use tools to send messages, buy, sign up or publish.` };
+  const protocol: LLMMessage = { role: 'system', content: `TOOL STEP. Before answering you may use live tools to research or test. Available:\n${avail}\n\nReply with EXACTLY ONE tool call in a \`\`\`tool code block (JSON), or reply with just READY if you already have what you need. Use tools when the request needs current facts, prices, competitors, links, or checking a website/API${apps ? ", or the owner's own emails, files, calendar or code" : ''}. Never use tools to buy, sign up or publish, and never send messages directly${apps ? ' — send_email only queues a draft for the owner to approve, so use it only when the task is to contact someone. You HAVE write access to the owner\'s GitHub repos: when a task needs a code or file change there, make it yourself with github_commit (read the file first with github_file, then send the COMPLETE new file content). Never ask the owner to paste files or make the change by hand. Never delete files or repos' : ''}.` };
   const convo: LLMMessage[] = [...opts.messages];
   const results: string[] = [];
   let spent = '';
   for (let step = 0; step < (opts.maxSteps ?? 4); step++) {
-    const res = await callLLM({ userId: opts.userId, modelTier: opts.agent.modelTier, model: opts.agent.model, stream: false, maxTokens: 400, messages: [...convo, protocol] });
+    const res = await callLLM({ userId: opts.userId, modelTier: opts.agent.modelTier, model: opts.agent.model, stream: false, maxTokens: apps ? 3000 : 400, messages: [...convo, protocol] });
     if (!res.ok) break;
     const j: any = await res.json().catch(() => null);
     const reply: string = j?.choices?.[0]?.message?.content ?? '';
@@ -218,7 +225,10 @@ export async function runToolPhase(opts: { userId: string; agent: ToolAgent; mes
     let label = '', out = '';
     if (call.tool === 'web_search' && web && call.query) { label = `🔎 Searching: ${call.query}`; out = await webSearch(call.query, opts.userId); }
     else if (call.tool === 'open_url' && web && call.url) { label = `🌐 Reading: ${call.url}`; out = await openUrl(call.url).catch(e => `Error: ${e?.message}`); }
-    else if (call.tool === 'apps' && apps && call.action) { label = `📂 ${appsLabel(call)}`; out = await runAppsAction(call); }
+    else if (call.tool === 'apps' && apps && call.action) { label = `📂 ${appsLabel(call)}`; out = await runAppsAction({ ...call, userId: opts.userId }); }
+    else if (call.tool === 'site_stats' && owner) { label = `📊 Checking site analytics (${call.days ?? 30} days)`; out = formatSiteStats(await getSiteStats(Number(call.days) || 30)); }
+    else if (call.tool === 'send_email' && apps && call.to) { label = `✉️ Queued email for approval: ${String(call.to).slice(0, 80)}`; out = await requestEmail(opts.userId, opts.agent.name, call).catch(e => `Error: ${e?.message}`); }
+    else if (call.tool === 'automation' && apps && call.action) { label = `⚙️ Automation: ${call.action}${call.name || call.id ? ` ${String(call.name ?? call.id).slice(0, 80)}` : ''}`; out = await automationTool(opts.userId, opts.agent.name, call).catch(e => `Error: ${e?.message}`); }
     else if (call.tool === 'terminal' && term && call.command) { label = `💻 Terminal: ${call.command.slice(0, 120)}`; out = await terminal(call.command); }
     else break;
     out = out.slice(0, 6000);

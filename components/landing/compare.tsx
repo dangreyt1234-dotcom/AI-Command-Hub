@@ -1,17 +1,18 @@
 import Link from 'next/link';
 import { Check, Minus, X, ArrowRight } from 'lucide-react';
 import { Logo } from './logo';
+import { vsPages } from '@/lib/vs';
 
 type Mark = 'yes' | 'part' | 'no';
 
-const columns = [
+export const compareColumns = [
   { name: 'AI Command Hub', sub: 'This product' },
   { name: 'Chat assistants', sub: 'e.g. ChatGPT, Claude, Gemini' },
   { name: 'Automation tools', sub: 'e.g. Zapier, Make' },
   { name: 'DIY agent frameworks', sub: 'e.g. CrewAI, AutoGPT' },
 ];
 
-const rows: { label: string; marks: [Mark, Mark, Mark, Mark] }[] = [
+export const compareRows: { label: string; marks: [Mark, Mark, Mark, Mark] }[] = [
   { label: 'A team of specialist agents working together', marks: ['yes', 'part', 'no', 'yes'] },
   { label: 'An Overseer that plans, prioritises and runs the work for you', marks: ['yes', 'part', 'no', 'part'] },
   { label: 'Hard approval gates for money, contracts, publishing and customer contact', marks: ['yes', 'part', 'part', 'no'] },
@@ -51,13 +52,16 @@ export function Comparison() {
             </div>
           ))}
         </div>
+        <p className="mt-6 text-center text-slate-400">
+          Not for you if you want to build and wire your own agent framework — that’s CrewAI and AutoGPT territory. This is for running the business.
+        </p>
 
         <div className="mt-14 overflow-x-auto rounded-2xl bg-white/[0.02] shadow-2xl shadow-black/30 ring-1 ring-white/10">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr>
                 <th className="p-5 text-left font-medium text-slate-400">What you get out of the box</th>
-                {columns.map((c, i) => (
+                {compareColumns.map((c, i) => (
                   <th key={c.name} className={`p-5 text-center align-bottom ${i === 0 ? 'bg-blue-500/10' : ''}`}>
                     <span className={`block font-display font-semibold ${i === 0 ? 'text-blue-300' : 'text-white'}`}>{c.name}</span>
                     <span className="mt-1 block text-xs font-normal text-slate-500">{c.sub}</span>
@@ -66,7 +70,7 @@ export function Comparison() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, ri) => (
+              {compareRows.map((r, ri) => (
                 <tr key={r.label} className={ri % 2 ? '' : 'bg-white/[0.02]'}>
                   <td className="p-4 pl-5 text-slate-300">{r.label}</td>
                   {r.marks.map((m, i) => (
@@ -82,6 +86,9 @@ export function Comparison() {
           <span className="flex items-center gap-1.5"><Minus className="h-3.5 w-3.5 text-amber-400" /> Partly, or needs extra set-up</span>
           <span className="flex items-center gap-1.5"><X className="h-3.5 w-3.5 text-slate-600" /> Not included</span>
           <span>Based on typical out-of-the-box use. Other products change over time.</span>
+        </div>
+        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          {vsPages.map(v => <Link key={v.slug} href={`/vs/${v.slug}`} className="font-semibold text-blue-400 hover:text-blue-300">{v.title} →</Link>)}
         </div>
       </div>
     </section>

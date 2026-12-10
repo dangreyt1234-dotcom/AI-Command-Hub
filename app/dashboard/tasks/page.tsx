@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { ListTodo, Plus, Play, Users, Loader2, Trash2 } from 'lucide-react';
 import { FadeIn } from '@/components/ui/animate';
 import { toast } from 'sonner';
+import { SimpleTabs } from '@/components/ui/simple-tabs';
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<any[]>([]);
@@ -20,6 +21,7 @@ export default function TasksPage() {
   const [result, setResult] = useState<string>('');
   const [showResult, setShowResult] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', goal: '', priority: 'MEDIUM', agentIds: [] as string[], isTeamProject: false });
+  const [tab, setTab] = useState('active');
 
   const load = () => Promise.all([
     fetch('/api/tasks').then(r => r.json()).then(setTasks),
@@ -72,6 +74,15 @@ export default function TasksPage() {
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>;
 
+  const FINISHED = ['DONE', 'COMPLETED', 'CANCELLED', 'FAILED'];
+  const all = tasks ?? [];
+  const groups = {
+    needs: all.filter((t: any) => t.status === 'NEEDS_APPROVAL'),
+    finished: all.filter((t: any) => FINISHED.includes(t.status)),
+    active: all.filter((t: any) => t.status !== 'NEEDS_APPROVAL' && !FINISHED.includes(t.status)),
+  };
+  const shown = groups[tab as keyof typeof groups] ?? groups.active;
+
   return (
     <div className="space-y-4 max-w-5xl mx-auto">
       <FadeIn>
@@ -82,9 +93,15 @@ export default function TasksPage() {
         </div>
       </FadeIn>
 
+      <SimpleTabs value={tab} onChange={setTab} tabs={[
+        { value: 'active', label: 'In progress', count: groups.active.length },
+        { value: 'needs', label: 'Needs you', count: groups.needs.length },
+        { value: 'finished', label: 'Finished', count: groups.finished.length },
+      ]} />
+
       <div className="space-y-3">
-        {(tasks ?? []).length === 0 ? <Card><CardContent className="p-6 text-center text-muted-foreground">No tasks yet. Create one to get started.</CardContent></Card> :
-          (tasks ?? []).map((task: any) => (
+        {shown.length === 0 ? <Card><CardContent className="p-6 text-center text-muted-foreground">{(tasks ?? []).length === 0 ? 'No tasks yet. Create one to get started.' : 'Nothing in this tab.'}</CardContent></Card> :
+          shown.map((task: any) => (
             <Card key={task.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">

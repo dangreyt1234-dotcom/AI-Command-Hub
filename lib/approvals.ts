@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/db';
+import { handleEmailDecision } from './outbound-email';
+import { handleAutomationDecision } from './automations';
 
 /**
  * Applies a decision to an approval and moves its linked task on, so an approved
@@ -18,6 +20,10 @@ export async function decideApproval(userId: string, id: string, status: 'APPROV
     }
   }
   await prisma.activityLog.create({ data: { userId, taskId: approval.taskId, action: `approval_${status.toLowerCase()}`, details: `${approval.title} — ${status}${reason ? `: ${reason}` : ''}` } });
+  // A queued Gmail email is sent only on approval; anything else discards it.
+  if (approval.status === 'PENDING') await handleEmailDecision(id, status === 'APPROVED' ? 'APPROVED' : 'REJECTED').catch(e => console.error('email decision failed', e));
+  // An automation run waiting on this approval runs (in the background) on approval, or is cancelled.
+  if (approval.status === 'PENDING' && status !== 'CHANGES_REQUESTED') handleAutomationDecision(id, status).catch(e => console.error('automation decision failed', e));
   return updated;
 }
 

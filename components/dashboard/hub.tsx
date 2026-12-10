@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { ClipboardList, Newspaper, Users, Wrench, Cpu, AlertTriangle, Check, Plug, RefreshCw, ExternalLink } from 'lucide-react';
+import { SimpleTabs } from '@/components/ui/simple-tabs';
+import { ApiConnections } from '@/components/automations/api-connections';
 
 function useHub() {
   const [d, setD] = useState<any>(null);
@@ -154,38 +156,65 @@ function ConnectorsSection() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'browse' | 'connected'>('browse');
   const [q, setQ] = useState('');
-  const load = useCallback(async (refresh = false) => {
+  const load = useCallback(async (refresh = false, silent = false) => {
     setBusy(true);
     try {
       const r = await fetch(`/api/connectors${refresh ? '?refresh=1' : ''}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Could not load connections');
       setData(j);
-      if (refresh) toast.success('Connection status refreshed');
-    } catch (e: any) { console.error(e); toast.error(e?.message ?? 'Could not load connections'); }
+      if (refresh && !silent) toast.success('Connection status refreshed');
+      return j;
+    } catch (e: any) { console.error(e); if (!silent) toast.error(e?.message ?? 'Could not load connections'); return null; }
     finally { setBusy(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // The sign-in itself runs on Abacus's own pages, and Abacus decides where it lands afterwards (its own app/site) — this website
+  // can't change that. So we keep this page open, watch for the user coming back (tab focus / popup closed) and re-check automatically.
+  const [awaiting, setAwaiting] = useState<any>(null);
+  const [pending, setPending] = useState<any>(null);
+  const popupRef = useRef<Window | null>(null);
+  const recheck = useCallback(async (c: any) => {
+    const j = await load(true, true);
+    const ok = (j?.status ?? []).some((s: any) => s.id === c.id && s.state === 'connected');
+    if (ok) { toast.success(`${c.name} is connected — your agents can use it now`); setAwaiting(null); setPending(null); }
+    return ok;
+  }, [load]);
+  useEffect(() => {
+    const c = awaiting ?? pending;
+    if (!c) return;
+    const onBack = () => { if (document.visibilityState === 'visible') recheck(c); };
+    document.addEventListener('visibilitychange', onBack);
+    window.addEventListener('focus', onBack);
+    const t = setInterval(() => {
+      const p = popupRef.current;
+      if (p && p.closed) { popupRef.current = null; recheck(c); }
+    }, 1000);
+    return () => { document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack); clearInterval(t); };
+  }, [awaiting, pending, recheck]);
   const st = new Map<string, string>((data?.status ?? []).map((s: any) => [s.id, s.state]));
   const all = (data?.connectors ?? []) as any[];
   const nConnected = all.filter(c => st.get(c.id) === 'connected').length;
   const list = all.filter(c => (tab === 'browse' || st.get(c.id) === 'connected') && (c.name + c.category + c.desc).toLowerCase().includes(q.toLowerCase()));
   // On phones, the Abacus sign-in (OAuth) hands control back to the installed Abacus app part-way through, so the browser route
   // can't finish there. The reliable phone route is asking for the connection inside the Abacus app chat, which shows a native sign-in card.
-  const [pending, setPending] = useState<any>(null);
   const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   const openBrowser = () => {
     if (/Android/i.test(navigator.userAgent || '')) {
       const path = CONNECT_URL.replace(/^https:\/\//, '');
       window.location.href = `intent://${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(CONNECT_URL)};end`;
     } else {
-      window.open(CONNECT_URL, '_blank', 'noopener');
+      const w = Math.min(560, window.screen.width), h = Math.min(800, window.screen.height);
+      const popup = window.open(CONNECT_URL, 'ach-connect', `width=${w},height=${h},left=${Math.max(0, (window.screen.width - w) / 2)},top=${Math.max(0, (window.screen.height - h) / 2)}`);
+      popupRef.current = popup;
+      if (!popup) window.open(CONNECT_URL, '_blank', 'noopener');
     }
   };
   const connect = (c: any) => {
     if (isPhone()) { setPending(c); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    setAwaiting(c);
     openBrowser();
-    toast.info(`Find ${c.name} on the page that opened (use its search box), sign in, then come back and press “Check again”.`);
+    toast.info(`Find ${c.name} in the window that opened, sign in, then just close that window — this page checks automatically.`);
   };
   const copy = async (text: string, ok: string) => {
     try { await navigator.clipboard.writeText(text); toast.success(ok); }
@@ -200,6 +229,17 @@ function ConnectorsSection() {
         <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" disabled={busy} onClick={() => load(true)}><RefreshCw className={`h-3 w-3 mr-1 ${busy ? 'animate-spin' : ''}`} />Check again</Button>
       </div>
       <p className="text-xs text-muted-foreground">Press <b>Connect</b>, sign in with your Gmail / Google or Microsoft account and approve access — that's it. Your agents can then use the connected account. Sending, posting, payments and customer contact still always go through your Approvals.</p>
+      {awaiting && !pending && (
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-2">
+          <div className="flex items-center gap-2"><RefreshCw className={`h-4 w-4 text-primary ${busy ? 'animate-spin' : ''}`} /><span className="text-sm font-semibold">Waiting for {awaiting.name}…</span>
+            <button className="ml-auto text-xs text-muted-foreground underline" onClick={() => setAwaiting(null)}>Cancel</button></div>
+          <p className="text-xs text-muted-foreground">Sign in on the Abacus window that opened. When it finishes it stays on Abacus — that&apos;s normal. Just close that window or switch back to this tab and this page will confirm {awaiting.name} automatically.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="h-8 text-xs" disabled={busy} onClick={async () => { if (!(await recheck(awaiting))) toast.info(`${awaiting.name} isn't showing as connected yet — finish signing in, then try again.`); }}>I&apos;ve signed in — check now</Button>
+            <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={openBrowser}>Open the sign-in window again<ExternalLink className="h-3 w-3 ml-1" /></Button>
+          </div>
+        </div>
+      )}
       {pending && (
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-2">
           <div className="flex items-center gap-2"><Plug className="h-4 w-4 text-primary" /><span className="text-sm font-semibold">Connect {pending.name} from your phone</span>
@@ -209,7 +249,7 @@ function ConnectorsSection() {
             <li>Tap <b>Copy request</b> below.</li>
             <li>Open the <b>Abacus app</b>, go to any chat, paste it and send.</li>
             <li>A <b>sign-in card</b> appears in that chat — tap it and sign in with your account.</li>
-            <li>Come back here and press <b>Check again</b>. {pending.name} will show as Connected.</li>
+            <li>Afterwards the Abacus app stays open — that&apos;s normal. Just switch back to this website; it checks automatically and {pending.name} will show as Connected.</li>
           </ol>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" className="h-8 text-xs" onClick={() => copy(request(pending), `Copied: “${request(pending)}” — now paste it in the Abacus app chat`)}>Copy request</Button>
@@ -254,6 +294,7 @@ export function ToolHubView() {
   const { d, act } = useHub();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState('apps');
   if (!d) return <Spinner />;
   const connected = new Set<string>(d.prefs.connectedTools);
   const keys = new Map<string, any>((d.keys ?? []).map((k: any) => [k.toolId, k]));
@@ -261,9 +302,18 @@ export function ToolHubView() {
   return (
     <div className="space-y-4 max-w-4xl mx-auto w-full">
       <Head icon={Wrench} title="Tool Hub" sub="Connect accounts in one click, give agents built-in web browsing and terminal access, or paste API keys for other tools. Payments, outreach and publishing still always go through your Approvals." />
-      <ConnectorsSection />
-      <h2 className="font-display font-semibold pt-2">Built-in and API-key tools ({d.tools.length})</h2>
-      <p className="text-xs text-muted-foreground -mt-2">Built-in tools need no key. For the rest, paste the tool's API key or secret key into its card — keys are encrypted and only the last 4 characters are ever shown.</p>
+      <SimpleTabs value={tab} onChange={setTab} tabs={[
+        { value: 'apps', label: 'One-click apps' },
+        { value: 'custom', label: 'Custom API' },
+        { value: 'keys', label: 'API-key tools', count: d.tools.length },
+      ]} />
+      {tab === 'apps' && <ConnectorsSection />}
+      {tab === 'custom' && <div className="space-y-3">
+        <p className="text-sm rounded-lg bg-muted/50 p-3"><b>Connect any website or app that has an API</b> — not just API keys. Pick how it signs in: no sign-in, bearer token, API key (header or URL), username and password, your own secret headers, or OAuth client ID and secret. Secrets are encrypted and never shown to agents; your automations and agents simply use the connection by name.</p>
+        <ApiConnections showApps={false} />
+      </div>}
+      {tab === 'keys' && <>
+      <p className="text-xs text-muted-foreground">Built-in tools need no key. For the rest, paste the tool's API key or secret key into its card — keys are encrypted and only the last 4 characters are ever shown.</p>
       {!keys.has('openrouter') && <p className="text-sm rounded-lg bg-amber-500/10 text-amber-500 p-3"><b>Start here:</b> add your OpenRouter key (first card below). It keeps every agent running if the built-in AI credits run out and unlocks 300+ models in the LLM Hub.</p>}
       <Input placeholder="Search tools…" value={q} onChange={e => setQ(e.target.value)} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -284,6 +334,7 @@ export function ToolHubView() {
           );
         })}
       </div>
+      </>}
     </div>
   );
 }
@@ -294,16 +345,29 @@ export function LlmHubView() {
   const [q, setQ] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [bulk, setBulk] = useState('');
+  const [abModel, setAbModel] = useState('route-llm');
   useEffect(() => { fetch('/api/hub?models=openrouter').then(r => r.json()).then(j => setOr(j.models ?? [])).catch(e => { console.error(e); setOr([]); }); }, []);
+  const savedAb = (d?.agents ?? []).find((a: any) => a.model?.startsWith('ab:'))?.model as string | undefined;
+  useEffect(() => { if (savedAb) setAbModel(savedAb.slice(3)); }, [savedAb]);
   if (!d) return <Spinner />;
   const hasKey = (d.keys ?? []).some((k: any) => k.toolId === 'openrouter');
+  const hasAbKey = (d.keys ?? []).some((k: any) => k.toolId === 'abacus-hosted-llm');
+  const abId = `ab:${abModel.trim() || 'route-llm'}`;
   const tierDefault: Record<string, string> = { CHEAP: 'GPT-5.4 Nano', STANDARD: 'GPT-5.4 Mini', STRONG: 'Claude Sonnet 5' };
   const price = (n: number) => n === 0 ? 'FREE' : `~£${n < 0.001 ? n.toFixed(5) : n.toFixed(4)}/1k`;
   const list = (or ?? []).filter(m => (!freeOnly || m.free) && (m.name + m.id).toLowerCase().includes(q.toLowerCase()));
+  const qwen25 = (or ?? []).filter(m => /qwen-?2\.5/i.test(m.id));
   const shown = list.slice(0, 400);
-  const Options = ({ current }: { current?: string | null }) => (
+  const renderOptions = (current?: string | null) => (
     <>
       <optgroup label="Built-in (no key needed)">{d.models.map((m: any) => <option key={m.id} value={m.id}>{m.provider} · {m.label} · ~£{m.costPer1k.toFixed(5)}/1k</option>)}</optgroup>
+      {qwen25.length > 0 && <optgroup label={`Qwen 2.5 (via OpenRouter${hasKey ? '' : ' — needs key'})`}>
+        {qwen25.map(m => <option key={`q-${m.id}`} value={`or:${m.id}`}>Qwen 2.5 · {m.name} · {price(m.gbpPer1k)}</option>)}
+      </optgroup>}
+      <optgroup label={`Abacus hosted LLM (your key${hasAbKey ? '' : ' — needs key'})`}>
+        {current?.startsWith('ab:') && current !== abId && <option value={current}>Abacus hosted · {current.slice(3)}</option>}
+        <option value={abId}>Abacus hosted · {abId.slice(3)}</option>
+      </optgroup>
       <optgroup label={`OpenRouter (${list.length} of ${or?.length ?? 0}, cheapest first${hasKey ? '' : ' — needs key'})`}>
         {current?.startsWith('or:') && !shown.some(m => `or:${m.id}` === current) && <option value={current}>{current.slice(3)}</option>}
         {shown.map(m => <option key={m.id} value={`or:${m.id}`}>{m.name} · {price(m.gbpPer1k)}</option>)}
@@ -318,9 +382,15 @@ export function LlmHubView() {
         <div className="flex flex-col sm:flex-row gap-2"><Input placeholder="Search OpenRouter models (e.g. llama, deepseek, gemini, claude)…" value={q} onChange={e => setQ(e.target.value)} />
           <label className="flex items-center gap-1.5 text-xs whitespace-nowrap"><input type="checkbox" checked={freeOnly} onChange={e => setFreeOnly(e.target.checked)} />Free only</label></div>
         <p className="text-xs text-muted-foreground">Search narrows every dropdown on this page.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2"><span className="text-xs text-muted-foreground sm:w-1/3">Abacus hosted LLM model name</span>
+          <Input placeholder="route-llm" value={abModel} onChange={e => { const v = e.target.value.replace(/\s+/g, ''); setAbModel(v); if (bulk.startsWith('ab:')) setBulk(`ab:${v || 'route-llm'}`); }} /></div>
+        {!hasAbKey && <p className="text-xs text-muted-foreground">To use your own Abacus hosted LLM, <Link href="/dashboard/tools" className="underline">paste its API key in Tool Hub → Abacus hosted LLM</Link>, then choose &quot;Abacus hosted&quot; in any dropdown below.</p>}
         <div className="flex flex-col sm:flex-row gap-2">
-          <select className={sel} value={bulk} onChange={e => setBulk(e.target.value)}><option value="">Tier defaults (clear overrides)</option><Options /></select>
-          <Button size="sm" onClick={() => act({ action: 'bulkModel', model: bulk || null }, 'All specialist agents updated')}>Apply to all agents</Button>
+          <select className={sel} value={bulk} onChange={e => setBulk(e.target.value)}><option value="">Tier defaults (clear overrides)</option>{renderOptions(bulk)}</select>
+          <Button size="sm" onClick={() => {
+            if (!bulk && !window.confirm('No model is selected in this box. Reset ALL agents to their tier defaults?')) return;
+            act({ action: 'bulkModel', model: bulk || null, includeOverseer: true }, bulk ? 'All agents (including the Overseer) now use this model' : 'All agents reset to tier defaults');
+          }}>Apply to all agents</Button>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2"><span className="text-xs text-muted-foreground sm:w-1/3">Fallback when built-in credits run out</span>
           <select className={sel} value={d.prefs.fallbackModel ?? ''} onChange={e => act({ action: 'fallbackModel', model: e.target.value || null }, 'Fallback saved')}>
@@ -334,7 +404,7 @@ export function LlmHubView() {
           <div className="sm:w-1/3"><b className="text-sm">{a.name}</b><p className="text-xs text-muted-foreground">{a.role}</p></div>
           <select className={sel} value={a.model ?? ''} onChange={e => act({ action: 'agentModel', agentId: a.id, model: e.target.value || null }, 'Model updated')}>
             <option value="">Tier default ({a.modelTier} · {tierDefault[a.modelTier] ?? 'standard'})</option>
-            <Options current={a.model} />
+            {renderOptions(a.model)}
           </select>
         </CardContent></Card>
       ))}
@@ -361,7 +431,7 @@ export function ActionNeededView() {
       <Section title="Collab requests" n={pendingCollabs.length}>{pendingCollabs.map((c: any) => <Row key={c.id} href="/dashboard/blackboard">{c.fromAgent} wants to use {c.toAgent}&apos;s findings</Row>)}</Section>
       <Section title="Tools to set up" n={setup.length}>{setup.map((t: any) => <Row key={t.id} href="/dashboard/tools"><b>{t.name}</b> (used by {t.agents.join(', ')}) — what to do next: {t.next}</Row>)}</Section>
       <Section title="Results to review" n={d.reviews.length}>{d.reviews.map((t: any) => <Row key={t.id} href="/dashboard/tasks">{t.title}</Row>)}</Section>
-      <Section title="Agents paused or over budget" n={stuck.length}>{stuck.map((a: any) => <Row key={a.id} href="/dashboard/agents">{a.name} — {!a.isActive ? 'paused' : `budget used £${a.budgetUsed.toFixed(2)} of £${a.budgetCap}`}</Row>)}</Section>
+      <Section title="Agents paused or over budget" n={stuck.length}>{stuck.map((a: any) => <Row key={a.id} href={!a.isActive ? '/dashboard/agents' : '/dashboard/budget'}>{a.name} — {!a.isActive ? 'paused' : `budget used £${a.budgetUsed.toFixed(2)} of £${a.budgetCap}`}</Row>)}</Section>
     </div>
   );
 }

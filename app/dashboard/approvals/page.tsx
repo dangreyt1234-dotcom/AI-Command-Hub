@@ -9,6 +9,7 @@ import { FadeIn } from '@/components/ui/animate';
 import { toast } from 'sonner';
 import { APPROVAL_LABELS } from '@/lib/types';
 import { ApprovalHideSetting } from '@/components/dashboard/hub';
+import { SimpleTabs } from '@/components/ui/simple-tabs';
 
 export default function ApprovalsPage() {
   const [approvals, setApprovals] = useState<any[]>([]);
@@ -16,6 +17,7 @@ export default function ApprovalsPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState('pending');
   const load = () => fetch('/api/approvals').then(r => r.json()).then(setApprovals).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
@@ -27,14 +29,16 @@ export default function ApprovalsPage() {
     const r = await fetch('/api/approvals', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, status, reason: note || null }) });
     setBusy(null);
     if (!r.ok) { toast.error('Could not update approval'); return; }
-    toast.success(status === 'APPROVED' ? 'Approved' : status === 'REJECTED' ? 'Rejected' : 'Changes requested');
+    toast.success(`${status === 'APPROVED' ? 'Approved' : status === 'REJECTED' ? 'Rejected' : 'Changes requested'} — agents are carrying on`);
     window.dispatchEvent(new Event('approvals-changed'));
+    setTimeout(() => window.dispatchEvent(new Event('live-work-changed')), 1500);
     load();
   };
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>;
 
   const pendingCount = approvals.filter(a => a.status === 'PENDING').length;
+  const shown = approvals.filter(a => (a.status === 'PENDING') === (tab === 'pending'));
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto w-full">
@@ -43,9 +47,13 @@ export default function ApprovalsPage() {
         <p className="text-sm text-muted-foreground">{pendingCount ? `${pendingCount} waiting for your decision.` : 'Nothing waiting for you.'} You can also tell the Overseer "approved" in chat.</p>
         <ApprovalHideSetting />
       </FadeIn>
+      <SimpleTabs value={tab} onChange={setTab} tabs={[
+        { value: 'pending', label: 'Waiting for you', count: pendingCount },
+        { value: 'decided', label: 'Decided', count: approvals.length - pendingCount },
+      ]} />
       <div className="space-y-4">
-        {approvals.length === 0 ? <Card><CardContent className="p-6 text-center text-muted-foreground">No approvals yet</CardContent></Card> :
-          approvals.map((a: any) => {
+        {shown.length === 0 ? <Card><CardContent className="p-6 text-center text-muted-foreground">{tab === 'pending' ? 'Nothing waiting for you' : 'No decided approvals yet'}</CardContent></Card> :
+          shown.map((a: any) => {
             const open = expanded[a.id];
             const pending = a.status === 'PENDING';
             return (

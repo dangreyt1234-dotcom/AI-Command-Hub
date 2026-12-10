@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {
   Crown, Users, Repeat, ShieldCheck, StickyNote, Brain, Cpu, PiggyBank, Newspaper, ArrowRight,
   Target, Rocket, CheckCircle2, Search, PenLine, LineChart, Megaphone, Code2, Scale,
+  Mail, Workflow, Inbox, Clock, Webhook, Plug, History, MessageSquare,
 } from 'lucide-react';
 import { Comparison, FinalCta } from './compare';
 import { SiteFooter, SiteHeader } from './site-chrome';
@@ -20,6 +21,23 @@ const features = [
   { icon: Cpu, title: 'Any model, per agent', text: 'Pick from hundreds of models through OpenRouter and swap any agent to a cheaper one in a click, with automatic fallback.' },
   { icon: PiggyBank, title: 'Cost controls built in', text: 'Budget caps per agent, per loop and overall, with usage tracked in pounds so there are no surprise bills.' },
   { icon: Newspaper, title: 'Plain-English briefings', text: 'What’s happening, what you need to know and what you need to do — nothing more.' },
+  { icon: Mail, title: 'Bespoke email outreach', text: 'Find real contacts, then get a tailored email for each one, written from their own website. Nothing is sent until you approve it.' },
+  { icon: Workflow, title: 'Automations', text: 'Describe a workflow in plain English and it is built step by step, then runs on a schedule, a webhook or at the press of a button.' },
+];
+
+const outreachSteps = [
+  { icon: Search, title: '1. Find', text: 'The Prospect Finder searches the areas and audiences you pick — UK, Europe, the US and beyond — and keeps only email addresses that each business publishes on its own website. Nothing is guessed or bought from a list.' },
+  { icon: PenLine, title: '2. Write', text: 'For every contact, the AI reads that company’s website and writes a short, personal email that opens with something true about them, in your name, with a simple opt-out line.' },
+  { icon: Inbox, title: '3. You approve', text: 'Every email lands in your Approvals inbox first. Read it, edit it, approve it or bin it — nothing goes out without your yes.' },
+];
+
+const automationPoints = [
+  { icon: MessageSquare, title: 'Build it by describing it', text: 'Type what you want — “every Monday, find 25 new agencies and draft an intro email” — and the AI lays out the steps. You can also build or tweak each step yourself.' },
+  { icon: Clock, title: 'Runs when you want', text: 'Run it by hand, on a schedule (hourly, daily or weekly), or when another app calls its webhook.' },
+  { icon: Workflow, title: 'Watch it work', text: 'A live flow diagram shows each step turning green, amber or red as it runs, with a clear history of every run and honest reasons when something stops.' },
+  { icon: Plug, title: 'Connects to your tools', text: 'Use the apps you’ve already connected, or add any custom API. Your keys stay with you — agents never see them.' },
+  { icon: History, title: 'Safe to change', text: 'Every change is saved as a version you can view and restore, and your own automations are locked so agents can only suggest changes.' },
+  { icon: Crown, title: 'The Overseer can set it up', text: 'Ask in chat and the Overseer can create an outreach automation or suggest new ones for your business. Anything that spends money or contacts people still waits for you.' },
 ];
 
 const steps = [
@@ -203,7 +221,43 @@ export function Landing({ signedIn, plans = [] }: { signedIn: boolean; plans?: P
           </div>
         </section>
 
-        <section className="bg-[#08101F] py-24">
+        <section id="emails-automations" className="scroll-mt-20 bg-[#08101F] py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <p className="text-sm font-semibold uppercase tracking-widest text-blue-400">Emails and automations</p>
+            <h2 className="mt-3 max-w-3xl font-display text-3xl font-bold text-white sm:text-4xl">We don’t just plan the work — we help you reach customers and put the busywork on autopilot.</h2>
+            <p className="mt-4 max-w-2xl text-slate-400">AI Command Hub also finds the right people to contact, writes a personal email to each of them, and runs repeatable workflows for you. You stay in control: every email waits for your approval.</p>
+
+            <h3 className="mt-16 flex items-center gap-3 font-display text-2xl font-semibold text-white"><Mail className="h-6 w-6 text-blue-300" /> Bespoke email outreach</h3>
+            <div className="mt-8 grid gap-5 md:grid-cols-3">
+              {outreachSteps.map(s => (
+                <div key={s.title} className="rounded-2xl bg-white/[0.03] p-6 shadow-lg shadow-black/20 ring-1 ring-white/5">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300"><s.icon className="h-5 w-5" /></span>
+                  <h4 className="mt-5 font-display text-lg font-semibold text-white">{s.title}</h4>
+                  <p className="mt-2 text-[15px] leading-relaxed text-slate-400">{s.text}</p>
+                </div>
+              ))}
+            </div>
+
+            <h3 className="mt-20 flex items-center gap-3 font-display text-2xl font-semibold text-white"><Workflow className="h-6 w-6 text-blue-300" /> Automations</h3>
+            <p className="mt-3 max-w-2xl text-slate-400">An automation is a list of steps that runs by itself — fetch some data, ask the AI, check a condition, draft emails, hand a task to an agent. Set it up once and let it repeat.</p>
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {automationPoints.map(p => (
+                <div key={p.title} className="rounded-2xl bg-white/[0.03] p-6 ring-1 ring-white/5">
+                  <p.icon className="h-5 w-5 text-blue-300" />
+                  <h4 className="mt-4 font-display text-base font-semibold text-white">{p.title}</h4>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{p.text}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-12 flex flex-col items-start gap-4 rounded-2xl bg-blue-500/10 p-6 ring-1 ring-blue-400/20 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-center gap-3 text-slate-200"><Webhook className="h-5 w-5 shrink-0 text-blue-300" /> Both live inside your Command Centre — find them under Prospect Finder and Automations.</p>
+              <Link href={primary.href} className="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-400">{signedIn ? 'Open your command centre' : 'Get started'} <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="py-24">
           <div className="mx-auto max-w-6xl px-5 text-center">
             <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">Hand off just about any task.</h2>
             <p className="mx-auto mt-4 max-w-2xl text-slate-400">If it can be researched, planned, written, modelled, reviewed or built, there’s an agent for it — and the Overseer to make sure it gets done.</p>

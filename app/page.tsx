@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { auth } from '@/auth';
 import { Landing } from '@/components/landing/landing';
+import { listPlans } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const session = await auth();
-  return <Landing signedIn={!!session?.user} />;
+  const [session, plans] = await Promise.all([auth(), listPlans(true).catch(() => [])]);
+  const onSale = plans.filter(p => p.ready && p.amountPence != null).map(p => ({ key: p.key, name: p.name, description: p.description, amountPence: p.amountPence!, interval: p.interval }));
+  return <Landing signedIn={!!session?.user} plans={onSale} />;
 }

@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
-import { OPENROUTER_PREFIX } from '@/lib/llm';
+import { OPENROUTER_PREFIX, ABACUS_HOSTED_PREFIX } from '@/lib/llm';
 import { postToBlackboard, runOverseerReview } from '@/lib/workspace';
 import { TOOLS, LLM_MODELS } from '@/lib/catalog';
 import { saveCredential } from '@/lib/secrets';
@@ -18,6 +18,7 @@ const validModel = async (m: unknown): Promise<string | null> => {
     const id = m.slice(OPENROUTER_PREFIX.length);
     return list.length === 0 || list.some(x => x.id === id) ? m : null;
   }
+  if (m.startsWith(ABACUS_HOSTED_PREFIX)) return /^[\w.\-\/:@]{1,120}$/.test(m.slice(ABACUS_HOSTED_PREFIX.length)) ? m : null;
   return null;
 };
 
@@ -101,7 +102,7 @@ export async function POST(req: Request) {
     }
     case 'bulkModel': {
       const model = await validModel(b.model);
-      if (b.model && !model) return NextResponse.json({ error: 'Unknown model' }, { status: 400 });
+      if (b.model && !model) return NextResponse.json({ error: String(b.model).startsWith(ABACUS_HOSTED_PREFIX) ? 'That Abacus hosted model name is not valid — use the exact name your server uses, with no spaces (e.g. qwen2.5:7b).' : 'Unknown model' }, { status: 400 });
       await prisma.agent.updateMany({ where: { userId, ...(b.includeOverseer ? {} : { isOverseer: false }) }, data: { model } });
       break;
     }
@@ -119,6 +120,9 @@ export async function POST(req: Request) {
       if (b.toolId === 'openrouter') {
         const check = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${value}` } }).catch(() => null);
         if (check && check.status === 401) return NextResponse.json({ error: 'OpenRouter rejected this key — check you copied all of it.' }, { status: 400 });
+      }
+      if (b.toolId === 'abacus-hosted-llm-endpoint') {
+        try { if (new URL(value).protocol !== 'https:') throw new Error(); } catch { return NextResponse.json({ error: 'Enter a full https:// endpoint URL' }, { status: 400 }); }
       }
       await saveCredential(userId, b.toolId, value);
       const p = await prefsFor(userId);

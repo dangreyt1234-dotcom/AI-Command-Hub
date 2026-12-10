@@ -2,6 +2,8 @@ export type Tool = { id: string; name: string; category: string; next: string };
 
 const raw: [string, string, string][] = [
   ['AI', 'OpenRouter', 'Create a key at openrouter.ai/keys, add a little credit, then paste the key below. It unlocks 300+ models (many very cheap or free) in the LLM Hub and is used automatically if the built-in AI credits run out.'],
+  ['AI', 'Abacus hosted LLM', 'Paste the API key from your Abacus account (the key you created in Abacus chat / SuperComputer). Then in the LLM Hub pick "Abacus hosted LLM" for any agent and type the model name (route-llm by default). Uses the Abacus RouteLLM endpoint unless you add a custom endpoint in the card below.'],
+  ['AI', 'Abacus hosted LLM endpoint', 'Optional. Only if your hosted LLM has its own URL: paste the endpoint base URL (e.g. https://routellm.abacus.ai/v1). Leave empty to use the default Abacus RouteLLM endpoint.'],
   ['AI', 'Anthropic', 'Create an API key at console.anthropic.com → API keys and paste it below.'],
   ['Payments', 'Stripe', 'Create a Stripe account, then copy your secret API key from Developers → API keys.'],
   ['Payments', 'PayPal', 'Create a PayPal Business account and generate REST API credentials in the developer dashboard.'],

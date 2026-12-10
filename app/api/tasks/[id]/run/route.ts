@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { callLLM, estimateCost, checkBudget, llmErrorMessage } from '@/lib/llm';
-import { postToBlackboard, blackboardCtx } from '@/lib/workspace';
+import { postToBlackboard, blackboardCtx, continueWork } from '@/lib/workspace';
 import { detectApprovalGate } from '@/lib/approval-gate';
 import { recordTaskGate } from '@/lib/approvals';
 import { LiveJob } from '@/lib/live';
@@ -92,6 +92,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         await postToBlackboard(session.user.id, agent.name, `Task: ${task.title}`, fullContent, 'task', id);
         await prisma.activityLog.create({ data: { userId: session.user.id, agentId: agent.id, taskId: id, action: 'task_executed', details: `Agent ${agent.name} completed task "${task.title}"` } });
         send(`data: ${JSON.stringify({ status: 'completed', result: fullContent })}\n\n`);
+        continueWork(session.user.id!, `after "${task.title.slice(0, 80)}"`);
       } catch (err: any) {
         await live.finish('FAILED', err?.message);
         send(`data: ${JSON.stringify({ status: 'error', message: err?.message })}\n\n`);

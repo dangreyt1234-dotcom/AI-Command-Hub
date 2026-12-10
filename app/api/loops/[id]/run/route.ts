@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { callLLM, estimateCost, llmErrorMessage } from '@/lib/llm';
-import { postToBlackboard, blackboardCtx } from '@/lib/workspace';
+import { postToBlackboard, blackboardCtx, continueWork } from '@/lib/workspace';
 import { LiveJob, readLLMStream } from '@/lib/live';
 import { runToolPhase, toolsPromptLine } from '@/lib/agent-tools';
 
@@ -52,6 +52,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         await prisma.loop.update({ where: { id }, data: { status: 'IDLE', iterationCount: { increment: 1 }, budgetUsed: { increment: totalCost } } });
         await prisma.activityLog.create({ data: { userId: session.user.id, loopId: id, action: 'loop_iteration', details: `Loop "${loop.name}" iteration ${iteration} completed` } });
         send(`data: ${JSON.stringify({ status: 'completed', iteration })}\n\n`);
+        continueWork(session.user.id!, `after loop "${loop.name.slice(0, 80)}"`);
       } catch (err: any) {
         await live.finish('FAILED', err?.message);
         await prisma.loop.update({ where: { id }, data: { status: 'IDLE' } });
