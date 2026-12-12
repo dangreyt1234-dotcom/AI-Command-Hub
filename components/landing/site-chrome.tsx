@@ -25,8 +25,8 @@ export async function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const showBlog = await blogHasArticles();
   const links = nav.filter(n => n.href !== '/blog' || showBlog);
   return (
-    <header className="sticky top-0 z-40 bg-[#060B18]/80 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4">
+    <header className="sticky top-0 z-40 px-3 pt-3">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full bg-[#0b1224]/75 px-5 py-2.5 shadow-lg shadow-black/20 ring-1 ring-white/10 backdrop-blur-xl">
         <Link href="/" aria-label="AI Command Hub home"><Logo /></Link>
         <div className="hidden items-center gap-8 text-sm text-slate-400 md:flex">
           {links.map(n => <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
@@ -34,7 +34,7 @@ export async function SiteHeader({ signedIn }: { signedIn: boolean }) {
         <div className="flex items-center gap-1 sm:gap-2">
           <Link href="/pricing" className="rounded-lg px-2.5 py-2 text-sm text-slate-300 hover:text-white md:hidden">Pricing</Link>
           {!signedIn && <Link href="/login" className="rounded-lg px-2.5 py-2 text-sm text-slate-300 hover:text-white">Sign in</Link>}
-          <Link href={signedIn ? '/dashboard' : '/signup'} className="whitespace-nowrap rounded-lg bg-blue-500 px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-400">
+          <Link href={signedIn ? '/dashboard' : '/signup'} className="whitespace-nowrap rounded-full bg-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 hover:bg-indigo-400">
             {signedIn ? 'Dashboard' : 'Start free trial'}
           </Link>
         </div>

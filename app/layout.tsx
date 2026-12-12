@@ -1,4 +1,4 @@
-import { DM_Sans, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Figtree, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -10,8 +10,8 @@ import { FeedbackWidget } from '@/components/feedback-widget';
 
 export const dynamic = 'force-dynamic';
 
-const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-sans' });
-const jakartaSans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display' });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' });
+const figtreeDisplay = Figtree({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--font-display' });
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export const metadata = {
@@ -36,7 +36,7 @@ export const metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#3b82f6',
+  themeColor: '#5b6cf5',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script src="https://apps.abacus.ai/chatllm/appllm-lib.js" />
       </head>
-      <body className={`${dmSans.variable} ${jakartaSans.variable} ${jetbrainsMono.variable} font-sans`}>
+      <body className={`${figtree.variable} ${figtreeDisplay.variable} ${jetbrainsMono.variable} font-sans`}>
         <HeyCatchInit />
         <SessionProvider>
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>

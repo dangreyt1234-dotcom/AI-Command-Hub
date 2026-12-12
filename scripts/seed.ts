@@ -1,12 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { DEFAULT_AGENTS } from '../lib/default-agents';
 
 const prisma = new PrismaClient();
 
 async function main() {
   // Hidden test account
-  const testPw = await bcrypt.hash('Jr@J2OdDB6', 12);
+  // Password comes from the environment; a random one is generated if unset (never hardcode credentials).
+  const testPw = await bcrypt.hash(process.env.SEED_TEST_PASSWORD || randomBytes(18).toString('base64url'), 12);
   const testUser = await prisma.user.upsert({
     where: { email: 'abacus-d3800f16@example.com' },
     update: {},

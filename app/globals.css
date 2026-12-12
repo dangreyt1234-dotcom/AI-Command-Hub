@@ -4,8 +4,8 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 222 47% 11%;
+    --background: 228 33% 97%;
+    --foreground: 230 35% 12%;
 
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
@@ -13,28 +13,28 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 217 91% 60%;
+    --primary: 234 87% 66%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 215 20% 93%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 230 30% 95%;
+    --secondary-foreground: 230 35% 12%;
 
-    --muted: 215 20% 93%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 230 30% 95%;
+    --muted-foreground: 228 12% 46%;
 
-    --accent: 215 20% 93%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 234 70% 96%;
+    --accent-foreground: 234 50% 30%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 215 20% 88%;
-    --input: 215 20% 88%;
-    --ring: 217 91% 60%;
+    --border: 228 24% 91%;
+    --input: 228 24% 89%;
+    --ring: 234 87% 66%;
 
-    --radius: 0.625rem;
-    --radius-sm: calc(0.625rem - 4px);
-    --radius-lg: calc(0.625rem + 4px);
+    --radius: 0.875rem;
+    --radius-sm: calc(0.875rem - 4px);
+    --radius-lg: calc(0.875rem + 4px);
     --radius-full: 9999px;
 
     --spacing-xs: 4px;
@@ -45,15 +45,15 @@
     --spacing-2xl: 48px;
     --spacing-3xl: 64px;
 
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.06);
-    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+    --shadow-sm: 0 1px 2px 0 rgb(30 41 120 / 0.04), 0 2px 8px -2px rgb(30 41 120 / 0.06);
+    --shadow-md: 0 6px 16px -4px rgb(30 41 120 / 0.08), 0 2px 4px -2px rgb(30 41 120 / 0.04);
+    --shadow-lg: 0 18px 40px -12px rgb(30 41 120 / 0.14), 0 4px 10px -4px rgb(30 41 120 / 0.06);
 
     --duration-fast: 150ms;
     --duration-normal: 250ms;
     --duration-slow: 350ms;
 
-    --chart-1: 217 91% 60%;
+    --chart-1: 234 87% 66%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
@@ -61,39 +61,39 @@
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
+    --background: 232 35% 7%;
+    --foreground: 228 40% 96%;
 
-    --card: 222 40% 10%;
-    --card-foreground: 210 40% 96%;
+    --card: 232 30% 11%;
+    --card-foreground: 228 40% 96%;
 
-    --popover: 222 40% 10%;
-    --popover-foreground: 210 40% 96%;
+    --popover: 232 30% 11%;
+    --popover-foreground: 228 40% 96%;
 
-    --primary: 217 91% 60%;
+    --primary: 234 89% 70%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 40% 96%;
+    --secondary: 232 25% 16%;
+    --secondary-foreground: 228 40% 96%;
 
-    --muted: 222 30% 16%;
-    --muted-foreground: 215 20% 55%;
+    --muted: 232 25% 16%;
+    --muted-foreground: 228 15% 62%;
 
-    --accent: 222 30% 16%;
-    --accent-foreground: 210 40% 96%;
+    --accent: 234 35% 18%;
+    --accent-foreground: 228 40% 96%;
 
     --destructive: 0 62% 30%;
     --destructive-foreground: 210 40% 96%;
 
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
-    --ring: 217 91% 60%;
+    --border: 232 22% 18%;
+    --input: 232 22% 20%;
+    --ring: 234 89% 70%;
 
     --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.15), 0 1px 2px -1px rgb(0 0 0 / 0.15);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.15);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.15);
 
-    --chart-1: 217 91% 60%;
+    --chart-1: 234 89% 70%;
     --chart-2: 160 60% 50%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
@@ -112,6 +112,8 @@
 
   body {
     background-color: hsl(var(--background));
+    background-image: radial-gradient(60rem 30rem at 85% -10%, hsl(var(--primary) / 0.08), transparent 60%), radial-gradient(50rem 28rem at -10% 10%, hsl(265 90% 70% / 0.06), transparent 60%);
+    background-attachment: fixed;
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
