@@ -4,6 +4,7 @@ import { Logo } from './logo';
 import { founder } from '@/lib/site-content';
 import { vsPages } from '@/lib/vs';
 import { blogHasArticles } from '@/lib/heycatch-blog';
+import { SubscribeForm } from './subscribe-form';
 
 const nav = [
   { href: '/#features', label: 'Features' },
@@ -35,7 +36,7 @@ export async function SiteHeader({ signedIn }: { signedIn: boolean }) {
           <Link href="/pricing" className="rounded-lg px-2.5 py-2 text-sm text-slate-300 hover:text-white md:hidden">Pricing</Link>
           {!signedIn && <Link href="/login" className="rounded-lg px-2.5 py-2 text-sm text-slate-300 hover:text-white">Sign in</Link>}
           <Link href={signedIn ? '/dashboard' : '/signup'} className="whitespace-nowrap rounded-full bg-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 hover:bg-indigo-400">
-            {signedIn ? 'Dashboard' : 'Start free trial'}
+            {signedIn ? 'Dashboard' : 'Start free trial — No card needed'}
           </Link>
         </div>
       </nav>
@@ -56,6 +57,10 @@ export async function SiteFooter({ signedIn }: { signedIn: boolean }) {
           {showBlog && <Link href="/blog" className="hover:text-white">Blog</Link>}
           {signedIn ? <Link href="/dashboard" className="hover:text-white">Dashboard</Link> : <Link href="/login" className="hover:text-white">Sign in</Link>}
         </div>
+      </div>
+      <div className="mx-auto mt-8 flex max-w-6xl flex-col items-center gap-3 px-5">
+        <p className="text-sm font-semibold text-slate-200">Get AI agent playbook + product updates</p>
+        <SubscribeForm />
       </div>
       <div className="mx-auto mt-6 flex max-w-6xl flex-wrap justify-center gap-x-5 gap-y-1 px-5 text-xs text-slate-500 sm:justify-start">
         {vsPages.map(v => <Link key={v.slug} href={`/vs/${v.slug}`} className="hover:text-slate-300">{v.title}</Link>)}
