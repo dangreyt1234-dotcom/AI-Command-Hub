@@ -6,6 +6,7 @@ import { visitorId } from '@/components/analytics-tracker';
 
 export function SubscribeForm({ source = 'landing' }: { source?: string }) {
   const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
   const [error, setError] = useState('');
@@ -15,7 +16,7 @@ export function SubscribeForm({ source = 'landing' }: { source?: string }) {
     setError('');
     setState('sending');
     try {
-      const res = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, company, source, visitorId: visitorId() }) });
+      const res = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, name, company, source, visitorId: visitorId() }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { setError(j.error ?? 'Something went wrong — please try again.'); setState('idle'); return; }
       setState('done');
@@ -38,6 +39,8 @@ export function SubscribeForm({ source = 'landing' }: { source?: string }) {
           ) : (
             <form onSubmit={submit} className="mx-auto mt-7 flex max-w-md flex-col gap-3 sm:flex-row">
               <input type="text" name="company" value={company} onChange={e => setCompany(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+              <label htmlFor="subscribe-name" className="sr-only">Name</label>
+              <input id="subscribe-name" type="text" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" className="min-w-0 flex-1 rounded-xl bg-[#060B18] px-4 py-3.5 text-white placeholder:text-slate-500 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               <label htmlFor="subscribe-email" className="sr-only">Email address</label>
               <input id="subscribe-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@business.co.uk" className="min-w-0 flex-1 rounded-xl bg-[#060B18] px-4 py-3.5 text-white placeholder:text-slate-500 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               <button type="submit" disabled={state === 'sending'} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 disabled:opacity-60">
